@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum ProjectStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id           String  @id @default(cuid())
+  name         String
+  email        String  @unique
+  passwordHash String
+  role         String  @default("HR")
+  isActive     Boolean @default(true)
+
+  companies Company[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Company {
+  id      String        @id @default(cuid())
+  name    String
+  email   String?
+  phone   String?
+  address String?
+  website String?
+  status  CompanyStatus @default(ACTIVE)
+
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id])
+
+  designations Designation[]
+  employees    Employee[]
+  projects     Project[]
+  salaries     Salary[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Designation {
+  id          String  @id @default(cuid())
+  title       String
+  description String?
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  employees Employee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Employee {
+  id String @id @default(cuid())
+
+  employeeCode String @unique
+  firstName    String
+  lastName     String
+
+  email   String  @unique
+  phone   String?
+  address String?
+
+  joiningDate DateTime
+  status      EmployeeStatus @default(ACTIVE)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  designationId String
+  designation   Designation @relation(fields: [designationId], references: [id])
+
+  managerId    String?
+  manager      Employee?  @relation("EmployeeManager", fields: [managerId], references: [id])
+  subordinates Employee[] @relation("EmployeeManager")
+
+  salaries           Salary[]
+  projectAssignments ProjectEmployee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Salary {
+  id String @id @default(cuid())
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  month Int
+  year  Int
+
+  basicSalary Float
+  allowances  Float @default(0)
+  bonus       Float @default(0)
+  deductions  Float @default(0)
+
+  netSalary Float
+
+  paymentStatus PaymentStatus @default(PENDING)
+
+  paidAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, month, year])
+}
+
+model Project {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+
+  startDate DateTime
+  endDate   DateTime?
+
+  status ProjectStatus @default(PLANNED)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  employees ProjectEmployee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProjectEmployee {
+  id String @id @default(cuid())
+
+  projectId  String
+  employeeId String
+
+  role String
+
+  assignedAt DateTime @default(now())
+
+  project  Project  @relation(fields: [projectId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([projectId, employeeId])
+}
